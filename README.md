@@ -1,5 +1,7 @@
 # BBC News Document Classification — Reproducible MLOps Chain
 
+**Author:** Nguyễn Như Duy (2540044) · **Report:** [`report/report.pdf`](report/report.pdf)
+
 End-to-end, reproducible MLOps pipeline for multi-class BBC news topic classification (`business`, `entertainment`, `politics`, `sport`, `tech`) built with **Git**, **Hydra**, **DVC**, **MLflow**, and **Pandera**.
 
 ## Repository Structure
