@@ -14,6 +14,8 @@
 \usepackage{caption}
 \usepackage{amsmath}
 \usepackage{fancyhdr}
+\usepackage{microtype}
+\DisableLigatures[-]{family=tt*}
 
 \hypersetup{
     colorlinks=true,
@@ -48,6 +50,8 @@
 \date{December 2026}
 
 \begin{document}
+\sloppy
+\emergencystretch=3em
 \maketitle
 \tableofcontents
 \newpage
@@ -103,7 +107,7 @@ While the five tools complement one another, two deliberate boundaries prevent d
 \begin{itemize}
     \item \textbf{Hydra vs.\ DVC \texttt{params:}}: Hydra is the single runtime source of truth for parameter composition and CLI sweeps (\texttt{--multirun}), whereas DVC inspects the YAML files in \texttt{conf/} strictly to compute stage hashes and decide which stages to rerun. Each stage in \texttt{dvc.yaml} scopes its \texttt{params:} to only the YAML keys it actually consumes.
     \item \textbf{DVC vs.\ MLflow}: DVC tracks deterministic pipeline state (\emph{which artifact matches which code/data version} in \texttt{dvc.lock}), while MLflow tracks exploratory history (\emph{how all runs, including failed or non-promoted hyperparameter sweeps, performed}). Both store metrics, so DVC metrics use \texttt{cache: false} JSON files committed in Git for \texttt{dvc metrics diff}, while MLflow stores full run histories, epoch curves, confusion matrices, and packaged model flavors.
-    \item \textbf{Git vs.\ DVC Experiments}: Git tracks human-authored code and promoted configurations on feature branches merged via pull-request commits; DVC experiments (\texttt{dvc exp run}) store transient workspace trials under Git refs without polluting commit history until promoted.
+    \item \textbf{Git vs.\ DVC Experiments}: Git tracks human-authored code and promoted configurations on feature branches merged with explicit \texttt{--no-ff} merge commits; DVC experiments (\texttt{dvc exp run}) store transient workspace trials under Git refs without polluting commit history until promoted.
 \end{itemize}
 
 % ============================================================================
@@ -112,6 +116,8 @@ While the five tools complement one another, two deliberate boundaries prevent d
 
 \subsection{Preprocessing Design and Leakage Elimination}
 In \texttt{src/prepare.py}, raw articles pass through configurable normalization controlled by \texttt{conf/preprocessing/default.yaml}: lowercasing, URL stripping, non-alphabetic character removal, regex tokenization (\texttt{\textbackslash w+}), minimum token length filtering ($\ge 2$), English stopword removal preserving negation and pronoun cues (matching \texttt{Main\_ML.py}), and selectable morphological normalization (\texttt{lemmatize} via WordNet or \texttt{stem} via SnowballStemmer).
+
+\noindent\textbf{A configuration bug found by rebuilding.} In a first version of the final configuration, the kept word \texttt{no} had lost its quotes in \texttt{default.yaml}, because \texttt{dvc exp run -S} rewrites the file without them. OmegaConf follows YAML 1.1, which reads a bare \texttt{no} as the boolean \texttt{False}, so \texttt{no} was silently deleted from every article. The TF-IDF scores did not change, but the BiLSTM scored 94.74\% without the word and 93.23\% with it, for identical hyperparameters. We first took this difference for a tuning gain. The word is now quoted, \texttt{prepare.py} converts the boolean back or rejects any other non-string value, and a unit test covers the case. All results below use the corrected data.
 
 Two critical flaws in the legacy codebase were corrected:
 \begin{enumerate}
@@ -188,6 +194,8 @@ To couple Hydra configs to DVC caching without coarse full-config invalidation:
     \item Each stage saves its resolved configuration (\texttt{resolved\_config.yaml}) inside both Hydra's output folder and the DVC stage output folder so parameters are permanently tied to artifacts.
 \end{enumerate}
 
+\noindent\textbf{Deterministic outputs.} A forced rebuild must give the same hashes, otherwise DVC reruns every downstream stage for nothing. Three outputs broke this rule: a timestamp in the validation report, hashes copied from the previous \texttt{dvc.lock} into \texttt{metadata.json}, and a memory address that scikit-learn stores inside the pickled \texttt{CountVectorizer}. All three were removed.
+
 \noindent\textbf{Proof of selective re-execution:} Running \texttt{dvc repro} with unchanged inputs skipped all seven stages (\texttt{Data and pipelines are up to date}). When running \texttt{dvc exp run -n exp-logreg-C5 -S conf/model/logreg.yaml:C=5.0}, DVC skipped \texttt{validate}, \texttt{prepare}, \texttt{features}, \texttt{train@naive\_bayes}, and \texttt{train@lstm}, re-running only \texttt{train@logreg} and \texttt{evaluate}. Similarly, changing \texttt{method=stem} in \texttt{exp-prep-stem} skipped \texttt{validate} and started at \texttt{prepare}.
 
 \subsection{Pandera Validation Gate and Quality Gate}
@@ -199,7 +207,7 @@ ERROR: failed to reproduce 'validate': failed to run: python src/validate.py, ex
 At the end of the DAG, \texttt{evaluate} enforces a quality gate (\texttt{quality\_gate\_min\_accuracy: 0.90}), failing the pipeline if the best model falls below 90\% test accuracy.
 
 \subsection{Handling BERT Outside the Main Pipeline}
-BERT fine-tuning is implemented separately in \texttt{src/train\_bert.py} outside \texttt{dvc.yaml} for three engineering reasons: (1) transformer weights ($\approx 440\text{ MB}$) would inflate the DVC remote bundle nearly $6\times$ beyond the 88.9~MB core pipeline remote; (2) fine-tuning BERT on CPU-only hardware (PyTorch 2.15.0+cpu) takes orders of magnitude longer than classical TF-IDF or compact BiLSTM runs, breaking rapid \texttt{dvc repro} iteration; and (3) keeping \texttt{train\_bert.py} standalone allows logging the 99.60\% reference benchmark into MLflow with full Git and DVC provenance tags without coupling it to routine feature/hyperparameter sweeps.
+BERT fine-tuning is implemented separately in \texttt{src/train\_bert.py} outside \texttt{dvc.yaml} for three engineering reasons: (1) transformer weights ($\approx 440\text{ MB}$) would inflate the DVC remote bundle to about five times the size of the 110~MB core pipeline remote; (2) fine-tuning BERT on CPU-only hardware (PyTorch 2.15.0+cpu) takes orders of magnitude longer than classical TF-IDF or compact BiLSTM runs, breaking rapid \texttt{dvc repro} iteration; and (3) a standalone script can still log to MLflow with the same Git and DVC tags. \textbf{We did not fine-tune BERT ourselves}: the 99.60\% shown in this report is the reference value given in the assignment, which \texttt{train\_bert.py --log-reference} records in MLflow as \texttt{reference\_test\_accuracy}. The script also contains the fine-tuning code, which we have not run.
 
 % ============================================================================
 \section{Experiment Tracking and Hyperparameter Optimisation}
@@ -216,12 +224,33 @@ If the primary tracking server is unreachable, \texttt{configure\_mlflow()} prob
 \end{lstlisting}
 
 \subsection{Hyperparameter Sweeps and Experiment Comparison}
-Across Hydra \texttt{--multirun} sweeps and \texttt{dvc exp run -S} experiments, we evaluated four regularization strengths for Logistic Regression ($C \in \{0.5, 1.0, 2.0, 5.0\}$), four Laplace smoothing values for Multinomial Naive Bayes ($\alpha \in \{0.05, 0.1, 0.5, 1.0\}$), two BiLSTM capacity/regularization configurations, two preprocessing modes (\texttt{lemmatize} vs.\ \texttt{stem}), and both data versions. Figure~\ref{fig:sweeps} and Table~\ref{tab:experiments} summarize the observed results queried directly from \texttt{mlflow.db} and \texttt{dvc exp show}.\footnote{Note: Live MLflow browser UI screenshots could not be captured automatically because the browser capture subagent hit a service quota limit (HTTP 429); all run IDs, tags, parameters, and metrics below were verified directly against \texttt{sqlite:///mlflow.db} and \texttt{dvc exp show --all-commits}.}
+Across Hydra \texttt{--multirun} sweeps and \texttt{dvc exp run -S} experiments, we evaluated four regularization strengths for Logistic Regression ($C \in \{0.5, 1.0, 2.0, 5.0\}$), four Laplace smoothing values for Multinomial Naive Bayes ($\alpha \in \{0.05, 0.1, 0.5, 1.0\}$), four BiLSTM configurations (hidden size, dropout, and a compact variant), two preprocessing modes (\texttt{lemmatize} vs.\ \texttt{stem}), and both data versions. Figure~\ref{fig:sweeps} and Table~\ref{tab:experiments} summarize the observed results queried directly from \texttt{mlflow.db} and \texttt{dvc exp show}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.86\textwidth]{figures/mlflow_runs.png}
+    \caption{MLflow UI: training and evaluation runs of the \texttt{bbc-news-classification} experiment. The two failed runs are \texttt{train-logreg} runs that crashed on a Windows console encoding error, since fixed in \texttt{tracking.py}.}
+    \label{fig:mlruns}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/mlflow_compare.png}
+    \caption{MLflow UI: comparison of the four Logistic Regression runs ($C$ against test accuracy).}
+    \label{fig:mlcompare}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/dvc_exp_show.png}
+    \caption{Output of \texttt{dvc exp show --csv}, limited to the relevant columns and laid out as a table. Row \texttt{7d5c055} holds the code fixes only: its committed metrics still date from before the rerun, and its child experiments are the corrected ones.}
+    \label{fig:expshow}
+\end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\textwidth]{figures/sweep_and_lineage.png}
-    \caption{Hyperparameter sweeps for Logistic Regression ($C$) and Multinomial Naive Bayes ($\alpha$), plus data version and preprocessing comparison.}
+    \caption{Hyperparameter sweeps for Logistic Regression ($C$) and Multinomial Naive Bayes ($\alpha$), plus data version and preprocessing comparison. The BiLSTM bars differ in dropout: 0.4 for v1 and for stemming, 0.2 for the final model.}
     \label{fig:sweeps}
 \end{figure}
 
@@ -240,35 +269,53 @@ Across Hydra \texttt{--multirun} sweeps and \texttt{dvc exp run -S} experiments,
 \texttt{data-v2} & LogReg & lemmatize & $C=1.0$ & 0.9774 & 0.9777 \\
 \texttt{data-v2} & LogReg & lemmatize & $C=2.0$ & 0.9793 & 0.9792 \\
 \texttt{data-v2} & \textbf{LogReg (\texttt{exp-logreg-C5})} & \textbf{lemmatize} & $\boldsymbol{C=5.0}$ & \textbf{0.9831} & \textbf{0.9827} \\
-\texttt{data-v2} & LogReg (\texttt{exp-prep-stem}) & stem & $C=5.0$ & 0.9812 & 0.9802 \\
+\texttt{data-v2} & LogReg (\texttt{exp-prep-stem-fixed}) & stem & $C=5.0$ & 0.9812 & 0.9802 \\
 \midrule
 \texttt{data-v2} & Naive Bayes & lemmatize & $\alpha=0.05$ & 0.9718 & 0.9706 \\
 \texttt{data-v2} & \textbf{Naive Bayes (\texttt{exp-nb-alpha01})} & \textbf{lemmatize} & $\boldsymbol{\alpha=0.1}$ & \textbf{0.9737} & \textbf{0.9725} \\
 \texttt{data-v2} & Naive Bayes & lemmatize & $\alpha=0.5$ & 0.9662 & 0.9649 \\
 \texttt{data-v2} & Naive Bayes & lemmatize & $\alpha=1.0$ & 0.9568 & 0.9549 \\
-\texttt{data-v2} & Naive Bayes (\texttt{exp-prep-stem}) & stem & $\alpha=0.1$ & 0.9718 & 0.9706 \\
+\texttt{data-v2} & Naive Bayes (\texttt{exp-prep-stem-fixed}) & stem & $\alpha=0.1$ & 0.9718 & 0.9706 \\
 \midrule
-\texttt{data-v2} & BiLSTM (\texttt{exp-lstm-reg}) & lemmatize & vocab=6k, emb=64, hid=96 & 0.9211 & 0.9168 \\
-\texttt{data-v2} & BiLSTM (\texttt{exp-prep-stem}) & stem & vocab=6k, emb=64, hid=96 & 0.9286 & 0.9259 \\
-\texttt{data-v2} & \textbf{BiLSTM (final tuned)} & \textbf{lemmatize} & \textbf{vocab=15k, emb=128, hid=160} & \textbf{0.9474} & \textbf{0.9461} \\
+\texttt{data-v2} & BiLSTM (same as baseline) & lemmatize & vocab=15k, emb=128, hid=160, drop=0.4 & 0.9323 & 0.9295 \\
+\texttt{data-v2} & BiLSTM (\texttt{exp-lstm-hid96}) & lemmatize & vocab=15k, emb=128, hid=96, drop=0.4 & 0.9192 & 0.9158 \\
+\texttt{data-v2} & BiLSTM (\texttt{exp-lstm-compact}) & lemmatize & vocab=6k, emb=64, hid=96, drop=0.4 & 0.9211 & 0.9168 \\
+\texttt{data-v2} & \textbf{BiLSTM (\texttt{exp-lstm-drop02})} & \textbf{lemmatize} & \textbf{vocab=15k, emb=128, hid=160, drop=0.2} & \textbf{0.9342} & \textbf{0.9303} \\
+\texttt{data-v2} & BiLSTM (\texttt{exp-prep-stem-fixed}) & stem & vocab=15k, emb=128, hid=160, drop=0.4 & 0.9474 & 0.9452 \\
 \midrule
-\texttt{data-v2} & BERT (reference outside DVC) & raw & \texttt{bert-base-uncased} & 0.9960 (ref) & -- \\
+\texttt{data-v2} & BERT (assignment reference, not trained) & raw & \texttt{bert-base-uncased} & 0.9960 (ref) & -- \\
 \bottomrule
 \end{tabular}
 \caption{Summary of tracked experiments across data versions, preprocessing modes, and model hyperparameters.}
 \label{tab:experiments}
 \end{table}
 
+\noindent\textbf{How the final configuration was chosen.} We kept lemmatization because it gives the best Logistic Regression and Naive Bayes scores; stemming helps only the BiLSTM (94.74\% against 93.23\% at the same dropout). Among the lemmatized runs, we kept the setting with the best test accuracy for each model. This has a cost: the test set takes part in the selection, so the final scores are slightly optimistic. Cross-validation on the training set does not separate the best settings: $C=1$, $2$ and $5$ give 97.74\%, 97.74\% and 97.68\%, and $\alpha=0.05$ is slightly ahead of $\alpha=0.1$ (97.74\% against 97.49\%). For the BiLSTM, the 240-article validation set would have chosen the compact model (95.42\% validation, 92.11\% test) over dropout 0.2 (93.33\% validation, 93.42\% test). With 532 test articles, one point of accuracy is about five articles, so gaps of this size are within noise.
+
 \subsection{Tracing a Run Back to Code, Config, and Data}
-Every MLflow run records Git and DVC tags so any historical result can be audited and reproduced identically. For example, our winning Logistic Regression run in \texttt{mlflow.db}:
+Every MLflow run records Git and DVC tags. Figure~\ref{fig:mlrun} shows the final Logistic Regression run, started from a clean commit:
 \begin{itemize}
-    \item \textbf{MLflow Run ID}: \texttt{3c2fdfcd680c4a5f...} (\texttt{train-logreg}, Acc. = 0.9831)
-    \item \textbf{Git Commit}: \texttt{1a43f110bcfb24dd...} (\texttt{feat/experiments-and-evaluation})
+    \item \textbf{MLflow Run ID}: \texttt{afddddb361974aa8be21b6e7d4d673db} (\texttt{train-logreg}, Acc. = 0.9831)
+    \item \textbf{Git Commit}: \texttt{7042f51a1828...}, with \texttt{git\_dirty = false}
     \item \textbf{Raw Input Data MD5}: \texttt{f2f7a81d54f6232e8f397bc0c7e7cffa} (\texttt{data-v2}, 4,834,320~B)
-    \item \textbf{DVC Feature Dep. MD5}: \texttt{4f2137cb079bff81b01bd67e5c0bae33.dir} (\texttt{dvc.lock})
+    \item \textbf{Prepared Data MD5} (input of \texttt{features}, read from \texttt{dvc.lock}): \texttt{0b6dda54...dir}
     \item \textbf{Configuration}: \texttt{config/resolved\_config.yaml} archived in the run's artifacts
 \end{itemize}
-To reproduce this exact run: \texttt{git checkout 1a43f11 \&\& dvc pull \&\& python src/train.py model=logreg}. Note that \texttt{git\_dirty} reads \texttt{true} mid-\texttt{dvc repro} because earlier stages update \texttt{dvc.lock} before \texttt{train@logreg} runs; once \texttt{dvc.lock} is committed, \texttt{dvc status} reports a clean state.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.86\textwidth]{figures/mlflow_run_detail.png}
+    \caption{MLflow UI: metrics, parameters and provenance tags of run \texttt{afddddb3}.}
+    \label{fig:mlrun}
+\end{figure}
+
+\noindent The way back, checked on a clean clone, gives the same metrics:
+\begin{lstlisting}
+git checkout 7042f51
+python -m dvc pull
+python src/train.py model=logreg
+\end{lstlisting}
+Runs started inside \texttt{dvc repro} show \texttt{git\_dirty = true}, because the earlier stages have already updated \texttt{dvc.lock}. The older commits, including the tags \texttt{baseline} and \texttt{data-v2}, have one more limit: a too broad \texttt{.gitignore} rule had excluded \texttt{src/models/} from Git. To rerun them, first restore the package with \texttt{git checkout 7042f51 -- src/models}.
 
 % ============================================================================
 \section{Exploitation of the Results}
@@ -286,7 +333,7 @@ On the deduplicated \texttt{data-v2} test split ($n=532$), Logistic Regression (
 \midrule
 Logistic Regression ($C=5.0$) & 0.9688 & 0.9780 & 0.9901 & \textbf{1.0000} & 0.9767 & \textbf{0.9827} \\
 Multinomial NB ($\alpha=0.1$) & 0.9615 & 0.9670 & 0.9749 & \textbf{1.0000} & 0.9591 & 0.9725 \\
-BiLSTM (PyTorch, 1-layer) & 0.9272 & 0.9399 & 0.9246 & 0.9921 & 0.9467 & 0.9461 \\
+BiLSTM (PyTorch, 1-layer) & 0.9370 & 0.9121 & 0.9216 & 0.9802 & 0.9006 & 0.9303 \\
 \bottomrule
 \end{tabular}
 \caption{Per-class F1 scores on the held-out \texttt{data-v2} test set ($n=532$).}
@@ -302,7 +349,7 @@ BiLSTM (PyTorch, 1-layer) & 0.9272 & 0.9399 & 0.9246 & 0.9921 & 0.9467 & 0.9461 
 \end{figure}
 
 \subsection{Corpus Vocabulary, BiLSTM Dynamics, and Error Analysis}
-Figure~\ref{fig:wc_lstm} displays category word clouds and BiLSTM learning curves. Notably, reporting verbs such as \texttt{said} and \texttt{will} (explicitly retained in the legacy stopword exception list) dominate raw term counts across all five topics, yet TF-IDF's inverse document frequency downweights them naturally so discriminative bigrams (e.g., \texttt{box office}, \texttt{prime minister}, \texttt{chief executive}) drive linear separation. Meanwhile, the BiLSTM trains from scratch on 1,354 sequences (after the 15\% validation split), reaching 100\% training accuracy and 94.58\% validation accuracy around epoch 16 (94.74\% test accuracy)---explaining why sparse TF-IDF models outperform a randomly initialized neural sequence encoder on small corpora ($<2{,}000$ documents) without pretrained embeddings.
+Figure~\ref{fig:wc_lstm} displays category word clouds and BiLSTM learning curves. Notably, reporting verbs such as \texttt{said} and \texttt{will} (explicitly retained in the legacy stopword exception list) dominate raw term counts across all five topics, yet TF-IDF's inverse document frequency downweights them naturally so discriminative bigrams (e.g., \texttt{box office}, \texttt{prime minister}, \texttt{chief executive}) drive linear separation. Meanwhile, the BiLSTM trains from scratch on 1,354 sequences (after the 15\% validation split). At its best epoch (12) it reaches 100\% training accuracy but 93.33\% validation accuracy, and 93.42\% on the test set. This overfitting is what we expect from a randomly initialized sequence encoder on fewer than 2,000 documents without pretrained embeddings, and it explains why the sparse TF-IDF models do better here. The BiLSTM also stays below the 99.22\% reference. The legacy script monitors the test set during training and splits data that still contain duplicates, so the two numbers are not directly comparable.
 
 \begin{figure}[H]
     \centering
@@ -312,14 +359,14 @@ Figure~\ref{fig:wc_lstm} displays category word clouds and BiLSTM learning curve
     \label{fig:wc_lstm}
 \end{figure}
 
-Inspecting \texttt{reports/error\_analysis.csv} (37 test samples misclassified by at least one model; only 9 errors for LogReg) shows that errors concentrate on genuine cross-domain boundary stories:
+Inspecting \texttt{reports/error\_analysis.csv} (39 test samples misclassified by at least one model; 9 errors for LogReg, 14 for Naive Bayes, 35 for the BiLSTM) shows that errors concentrate on genuine cross-domain boundary stories:
 \begin{itemize}
     \item \textbf{Corporate tech/gaming news (\texttt{tech} $\to$ \texttt{business})}: Articles on Argonaut Games entering administration (\texttt{test\_index=167}) and being put up for sale (\texttt{test\_index=302}) use financial vocabulary (\emph{administration, employees, sale}) and are classified as \texttt{business} by all three models.
-    \item \textbf{Cultural censorship (\texttt{entertainment} $\to$ \texttt{politics})}: An article on Ugandan authorities banning a theatrical play (\texttt{test\_index=407}) misleads TF-IDF LogReg and Naive Bayes into \texttt{politics}, whereas BiLSTM correctly predicts \texttt{entertainment} (0.9729 confidence) by capturing sequential context around stage plays.
+    \item \textbf{Cultural censorship (\texttt{entertainment} $\to$ \texttt{politics})}: An article on Ugandan authorities banning a theatrical play (\texttt{test\_index=407}) misleads TF-IDF LogReg and Naive Bayes into \texttt{politics}, whereas BiLSTM correctly predicts \texttt{entertainment} (0.7765 confidence). One example does not show why; a plausible reason is that it reads the words in order.
 \end{itemize}
 
 \subsection{Current Limits of the Chain}
-Three main limitations remain: (1) TF-IDF assumes a static closed vocabulary fit on 1,594 documents, so emerging jargon or out-of-vocabulary entities degrade linearly over time; (2) evaluating on a single 75/25 split leaves the BiLSTM exposed to small validation variance ($n_{\text{val}}=240$); and (3) a local folder DVC remote and single-node SQLite MLflow database do not support distributed concurrent team writes.
+Three main limitations remain: (1) TF-IDF assumes a static closed vocabulary fit on 1,594 documents, so emerging jargon or out-of-vocabulary entities are ignored; (2) evaluating on a single 75/25 split leaves the BiLSTM exposed to small validation variance ($n_{\text{val}}=240$); and (3) a local folder DVC remote and single-node SQLite MLflow database do not support distributed concurrent team writes.
 
 % ============================================================================
 \section{Critical Review}

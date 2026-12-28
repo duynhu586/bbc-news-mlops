@@ -1,6 +1,5 @@
 {
   "status": "PASSED",
-  "timestamp_utc": "2026-12-18T11:14:41.947011+00:00",
   "row_count": 2126,
   "unique_texts": 2126,
   "duplicate_rows": 0,
@@ -14,9 +13,6 @@
   "raw_path": "data/raw/bbc-text.csv",
   "dvc_metadata": {
     "dvc_raw_data_md5": "f2f7a81d54f6232e8f397bc0c7e7cffa",
-    "dvc_raw_data_size": "4834320",
-    "dvc_lock_exists": "true",
-    "dvc_lock_prepare_first_dep_md5": "f9fbdf2d83a17f0e09ddc33c56816ed1",
-    "dvc_lock_features_first_dep_md5": "583c2e7e7e0a1e05d473c24b12ea5bb3.dir"
+    "dvc_raw_data_size": "4834320"
   }
 }

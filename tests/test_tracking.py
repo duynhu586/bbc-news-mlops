@@ -39,3 +39,8 @@ def test_flatten_config() -> None:
     assert flat["seed"] == 42
     assert flat["model.name"] == "logreg"
     assert flat["model.C"] == 2.0
+
+
+def test_metadata_without_lock_is_independent_of_dvc_lock() -> None:
+    meta = get_dvc_data_metadata("data/raw/bbc-text.csv", include_lock=False)
+    assert set(meta) == {"dvc_raw_data_md5", "dvc_raw_data_size"}

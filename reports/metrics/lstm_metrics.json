@@ -1,10 +1,10 @@
 {
-  "test_accuracy": 0.9473684210526315,
-  "test_macro_f1": 0.9461051890576344,
-  "test_weighted_f1": 0.9474649062796617,
-  "test_macro_precision": 0.9495599999432752,
-  "test_macro_recall": 0.9435189760141146,
-  "best_val_accuracy": 0.9458333333333333,
-  "epochs_trained": 20.0,
+  "test_accuracy": 0.9342105263157895,
+  "test_macro_f1": 0.9302972726052952,
+  "test_weighted_f1": 0.9340493797491138,
+  "test_macro_precision": 0.9315151401736191,
+  "test_macro_recall": 0.9292991764372411,
+  "best_val_accuracy": 0.9333333333333333,
+  "epochs_trained": 18.0,
   "vocab_actual_size": 15000.0
 }

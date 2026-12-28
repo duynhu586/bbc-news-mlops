@@ -68,6 +68,9 @@ def main(cfg: DictConfig) -> None:
     sparse.save_npz(features_dir / "X_test.npz", x_test)
     np.save(features_dir / "y_train.npy", y_train)
     np.save(features_dir / "y_test.npy", y_test)
+    # scikit-learn caches id(stop_words), a memory address that changes in every process.
+    # It only serves to skip a consistency check, so drop it to keep the output hash stable.
+    vars(vectorizer_pipeline.named_steps["count"]).pop("_stop_words_id", None)
     joblib.dump(vectorizer_pipeline, features_dir / "vectorizer.joblib")
 
     meta = {

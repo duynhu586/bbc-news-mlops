@@ -75,7 +75,6 @@ def validate_dataframe(
 
     return {
         "status": "PASSED",
-        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "row_count": int(len(validated_df)),
         "unique_texts": int(validated_df["text"].nunique()),
         "duplicate_rows": int(validated_df.duplicated().sum()),
@@ -155,7 +154,7 @@ def main(cfg: DictConfig) -> None:
         sys.exit(1)
 
     summary["raw_path"] = str(cfg.data.raw_path)
-    summary["dvc_metadata"] = get_dvc_data_metadata(cfg.data.raw_path)
+    summary["dvc_metadata"] = get_dvc_data_metadata(cfg.data.raw_path, include_lock=False)
     report_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
     save_resolved_config(cfg, report_path.parent / "validation_resolved_config.yaml")
 

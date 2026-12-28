@@ -43,6 +43,22 @@ def ensure_nltk_resources(method: str) -> None:
             pass
 
 
+def normalize_kept_words(words: list) -> set[str]:
+    """Return the kept words as strings, undoing the YAML 1.1 boolean reading of a bare `no`.
+
+    OmegaConf reads an unquoted `no` as False, and `dvc exp run -S` drops the quotes when it
+    rewrites a params file, so the word would otherwise silently vanish from the list.
+    """
+    kept: set[str] = set()
+    for word in words:
+        if word is False:
+            word = "no"
+        if not isinstance(word, str):
+            raise TypeError(f"extra_kept_stopwords must contain strings, got {word!r}")
+        kept.add(word)
+    return kept
+
+
 def build_stopword_set(keep_negations: bool, extra_kept: list[str]) -> set[str]:
     """Build English stopword set while optionally preserving negation/pronoun cues."""
     try:
@@ -50,7 +66,7 @@ def build_stopword_set(keep_negations: bool, extra_kept: list[str]) -> set[str]:
     except (LookupError, PermissionError, OSError):
         base = set(ENGLISH_STOP_WORDS)
     if keep_negations:
-        base = base.difference(set(extra_kept))
+        base = base.difference(normalize_kept_words(extra_kept))
     return base
 
 
@@ -168,7 +184,7 @@ def main(cfg: DictConfig) -> None:
         "test_rows": int(len(test_df)),
         "empty_after_cleaning": int((df["cleaned_text"].str.strip() == "").sum()),
         "label_to_id": label_to_id,
-        "dvc_metadata": get_dvc_data_metadata(cfg.data.raw_path),
+        "dvc_metadata": get_dvc_data_metadata(cfg.data.raw_path, include_lock=False),
     }
     (out_dir / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     save_resolved_config(cfg, out_dir / "resolved_config.yaml")
