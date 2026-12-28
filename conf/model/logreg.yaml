@@ -3,5 +3,5 @@ type: sklearn_logreg
 C: 5.0
 max_iter: 1000
 solver: lbfgs
-class_weight:
+class_weight: null
 cv_folds: 5

@@ -55,3 +55,11 @@ def test_clean_document_stem() -> None:
     cleaned = clean_document(sample, cfg, stop_words, tok, stemmer=stemmer)
     assert "politician" in cleaned
     assert "campaign" in cleaned
+
+
+def test_unquoted_yaml_no_is_still_kept() -> None:
+    """A bare `no` is parsed as False by OmegaConf but must stay out of the stopword set."""
+    kept = OmegaConf.create("words:\n- no\n- not\n").words
+    stop_words = build_stopword_set(True, list(kept))
+    assert "no" not in stop_words
+    assert "not" not in stop_words

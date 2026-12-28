@@ -63,8 +63,13 @@ def get_git_metadata() -> dict[str, str]:
 def get_dvc_data_metadata(
     raw_csv_path: str | Path = "data/raw/bbc-text.csv",
     dvc_lock_path: str | Path = "dvc.lock",
+    include_lock: bool = True,
 ) -> dict[str, str]:
-    """Extract input data MD5 hashes from the .dvc pointer file and dvc.lock."""
+    """Extract input data MD5 hashes from the .dvc pointer file and dvc.lock.
+
+    Pass include_lock=False when the result is written to a DVC output: dvc.lock still holds
+    the previous run at that point, which would make the output hash differ on every rebuild.
+    """
     meta: dict[str, str] = {}
     dvc_file = resolve_path(f"{raw_csv_path}.dvc")
     if dvc_file.exists():
@@ -76,6 +81,9 @@ def get_dvc_data_metadata(
             meta["dvc_raw_data_size"] = str(outs[0].get("size", "unknown"))
     else:
         meta["dvc_raw_data_md5"] = "missing_dvc_file"
+
+    if not include_lock:
+        return meta
 
     lock_file = resolve_path(dvc_lock_path)
     if lock_file.exists():
