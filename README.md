@@ -84,12 +84,18 @@ python -m dvc remote add -d --local local_remote ../MlDlApp_dvc_remote
 python -m dvc pull
 ```
 
-> **Note on BERT weights:** Pretrained Transformer/BERT checkpoints (~440 MB) are intentionally excluded from the DVC pipeline and DVC remote archive to keep the reproducible bundle lightweight (`<90 MB`). See `src/train_bert.py` to run or log the standalone BERT benchmark into MLflow outside `dvc.yaml`.
+> **Note on BERT weights:** Pretrained Transformer/BERT checkpoints (~440 MB) are intentionally excluded from the DVC pipeline and DVC remote archive to keep the reproducible bundle lightweight (about 110 MB). See `src/train_bert.py` for a standalone script outside `dvc.yaml`. BERT was not fine-tuned for this project: `--log-reference` only records the 99.60% given in the assignment.
 
 ### 4. Rebuild the pipeline and models
 
 ```bash
 python -m dvc repro
+```
+
+After `dvc pull`, everything is already up to date, so DVC skips all stages. To retrain from scratch (about 10 minutes on CPU, mostly the LSTM):
+
+```bash
+python -m dvc repro -f
 ```
 
 View metrics and DAG:
@@ -130,9 +136,19 @@ To roll back to `data-v1` and restore from the remote:
 
 ```bash
 git checkout data-v1 -- data/raw/bbc-text.csv.dvc
-python -m dvc checkout data/raw/bbc-text.csv.dvc
-python -m dvc pull
+python -m dvc pull data/raw/bbc-text.csv.dvc
 ```
+
+`dvc pull` downloads the version and checks it out. If it is already in the local cache, `python -m dvc checkout data/raw/bbc-text.csv.dvc` is enough.
+
+To come back to `data-v2`:
+
+```bash
+git checkout HEAD -- data/raw/bbc-text.csv.dvc
+python -m dvc checkout data/raw/bbc-text.csv.dvc
+```
+
+> **Rerunning an older commit:** the tags `baseline` and `data-v2` were made before `src/models/` was tracked in Git. After checking one of them out, run `git checkout 7042f51 -- src/models` before `dvc repro`.
 
 ## Tests
 
@@ -146,5 +162,5 @@ python -m pytest -v
 | --- | --- | --- | --- |
 | Logistic Regression (`C=5.0`) | **98.31%** | **98.27%** | Best overall; 5-fold CV 97.68% |
 | Multinomial Naive Bayes (`alpha=0.1`) | 97.37% | 97.25% | Fast probabilistic baseline |
-| 1-Layer BiLSTM (PyTorch) | 94.74% | 94.61% | Sequence model on `data/prepared` |
-| BERT (standalone reference) | 99.60% | — | Logged via `src/train_bert.py` outside DVC |
+| 1-Layer BiLSTM (PyTorch) | 93.42% | 93.03% | `dropout=0.2`; sequence model on `data/prepared` |
+| BERT (assignment reference) | 99.60% | — | Not trained here; reference value given in the assignment |
