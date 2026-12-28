@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -124,6 +125,10 @@ def is_mlflow_server_reachable(tracking_uri: str, timeout_sec: float = 1.5) -> b
 def configure_mlflow(cfg: DictConfig) -> tuple[str, bool]:
     """Configure MLflow tracking URI with automatic local fallback if server is offline."""
     os.environ["MLFLOW_DISABLE_AGENT_HINT"] = "1"
+    # MLflow prints an emoji when a run ends on a server; a redirected Windows console
+    # (cp1252) cannot encode it and the run would crash after training.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
     primary_uri = str(cfg.mlflow.tracking_uri)
     fallback_uri = str(cfg.mlflow.fallback_uri)
     timeout_sec = float(cfg.mlflow.get("request_timeout_sec", 1.5))
