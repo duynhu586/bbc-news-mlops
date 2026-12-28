@@ -77,7 +77,13 @@ If no server is reachable at `http://127.0.0.1:5000`, `src/utils/tracking.py` au
 
 ### 3. Restore the data from the DVC remote
 
-Configure your local DVC remote (pointing to the unzipped `MlDlApp_dvc_remote` folder outside the repository) in `.dvc/config.local` (ignored by Git) and pull:
+The data and trained models are not stored in Git. They are attached to the [`final` GitHub Release](https://github.com/duynhu586/MlDlApp_project/releases/tag/final) as `MlDlApp_dvc_remote.zip` (about 82 MB). Run this from the repository root to download it and unzip it next to the repository (or do both by hand):
+
+```bash
+python -c "import urllib.request, zipfile; f = urllib.request.urlretrieve('https://github.com/duynhu586/MlDlApp_project/releases/download/final/MlDlApp_dvc_remote.zip', '../MlDlApp_dvc_remote.zip')[0]; zipfile.ZipFile(f).extractall('..')"
+```
+
+Then point DVC to the unzipped `MlDlApp_dvc_remote` folder (saved in `.dvc/config.local`, ignored by Git) and pull:
 
 ```bash
 python -m dvc remote add -d --local local_remote ../MlDlApp_dvc_remote
