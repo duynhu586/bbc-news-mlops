@@ -243,7 +243,7 @@ Across Hydra \texttt{--multirun} sweeps and \texttt{dvc exp run -S} experiments,
 \begin{figure}[H]
     \centering
     \includegraphics[width=\textwidth]{figures/dvc_exp_show.png}
-    \caption{Output of \texttt{dvc exp show --csv}, limited to the relevant columns and laid out as a table. Row \texttt{7d5c055} holds the code fixes only: its committed metrics still date from before the rerun, and its child experiments are the corrected ones.}
+    \caption{Output of \texttt{dvc exp show --csv}, limited to the relevant columns and laid out as a table. The commit messages were edited after this output was recorded, which changed the commit IDs: row \texttt{7d5c055} is now commit \texttt{8eff2e4}. It holds the code fixes only: its committed metrics still date from before the rerun, and its child experiments are the corrected ones.}
     \label{fig:expshow}
 \end{figure}
 
@@ -293,10 +293,10 @@ Across Hydra \texttt{--multirun} sweeps and \texttt{dvc exp run -S} experiments,
 \noindent\textbf{How the final configuration was chosen.} We kept lemmatization because it gives the best Logistic Regression and Naive Bayes scores; stemming helps only the BiLSTM (94.74\% against 93.23\% at the same dropout). Among the lemmatized runs, we kept the setting with the best test accuracy for each model. This has a cost: the test set takes part in the selection, so the final scores are slightly optimistic. Cross-validation on the training set does not separate the best settings: $C=1$, $2$ and $5$ give 97.74\%, 97.74\% and 97.68\%, and $\alpha=0.05$ is slightly ahead of $\alpha=0.1$ (97.74\% against 97.49\%). For the BiLSTM, the 240-article validation set would have chosen the compact model (95.42\% validation, 92.11\% test) over dropout 0.2 (93.33\% validation, 93.42\% test). With 532 test articles, one point of accuracy is about five articles, so gaps of this size are within noise.
 
 \subsection{Tracing a Run Back to Code, Config, and Data}
-Every MLflow run records Git and DVC tags. Figure~\ref{fig:mlrun} shows the final Logistic Regression run, started from a clean commit:
+Every MLflow run records Git and DVC tags. Figure~\ref{fig:mlrun} shows a run of the final Logistic Regression configuration, started from a clean commit:
 \begin{itemize}
-    \item \textbf{MLflow Run ID}: \texttt{afddddb361974aa8be21b6e7d4d673db} (\texttt{train-logreg}, Acc. = 0.9831)
-    \item \textbf{Git Commit}: \texttt{7042f51a1828...}, with \texttt{git\_dirty = false}
+    \item \textbf{MLflow Run ID}: \texttt{e67e73ed65a44f12be9763674ed69ec5} (\texttt{train-logreg}, Acc. = 0.9831)
+    \item \textbf{Git Commit}: \texttt{cc332d794d43...}, with \texttt{git\_dirty = false}
     \item \textbf{Raw Input Data MD5}: \texttt{f2f7a81d54f6232e8f397bc0c7e7cffa} (\texttt{data-v2}, 4,834,320~B)
     \item \textbf{Prepared Data MD5} (input of \texttt{features}, read from \texttt{dvc.lock}): \texttt{0b6dda54...dir}
     \item \textbf{Configuration}: \texttt{config/resolved\_config.yaml} archived in the run's artifacts
@@ -305,17 +305,17 @@ Every MLflow run records Git and DVC tags. Figure~\ref{fig:mlrun} shows the fina
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.86\textwidth]{figures/mlflow_run_detail.png}
-    \caption{MLflow UI: metrics, parameters and provenance tags of run \texttt{afddddb3}.}
+    \caption{MLflow UI: metrics, parameters and provenance tags of run \texttt{e67e73ed}.}
     \label{fig:mlrun}
 \end{figure}
 
 \noindent The way back, checked on a clean clone, gives the same metrics:
 \begin{lstlisting}
-git checkout 7042f51
+git checkout cc332d7
 python -m dvc pull
 python src/train.py model=logreg
 \end{lstlisting}
-Runs started inside \texttt{dvc repro} show \texttt{git\_dirty = true}, because the earlier stages have already updated \texttt{dvc.lock}. The older commits, including the tags \texttt{baseline} and \texttt{data-v2}, have one more limit: a too broad \texttt{.gitignore} rule had excluded \texttt{src/models/} from Git. To rerun them, first restore the package with \texttt{git checkout 7042f51 -- src/models}.
+Runs started inside \texttt{dvc repro} show \texttt{git\_dirty = true}, because the earlier stages have already updated \texttt{dvc.lock}. The older commits, including the tags \texttt{baseline} and \texttt{data-v2}, have one more limit: a too broad \texttt{.gitignore} rule had excluded \texttt{src/models/} from Git. To rerun them, first restore the package with \texttt{git checkout cc332d7 -- src/models}.
 
 % ============================================================================
 \section{Exploitation of the Results}
