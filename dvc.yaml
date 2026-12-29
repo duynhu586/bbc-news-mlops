@@ -15,6 +15,8 @@ stages:
     outs:
       - reports/validation_report.json:
           cache: false
+      - reports/validation_resolved_config.yaml:
+          cache: false
 
   prepare:
     cmd: python src/prepare.py
@@ -85,7 +87,12 @@ stages:
     deps:
       - src/evaluate.py
       - src/train.py
+      - src/utils/config.py
+      - src/utils/tracking.py
       - data/prepared
+      - reports/metrics/logreg_metrics.json
+      - reports/metrics/naive_bayes_metrics.json
+      - reports/metrics/lstm_metrics.json
       - models/logreg
       - models/naive_bayes
       - models/lstm
@@ -106,4 +113,6 @@ stages:
       - reports/plots/lstm_learning_curves.png
     outs:
       - reports/error_analysis.csv:
+          cache: false
+      - reports/evaluate_resolved_config.yaml:
           cache: false

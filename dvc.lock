@@ -46,6 +46,10 @@ stages:
       hash: md5
       md5: 0e95ac5519f51bc0da1f4e011fd73e47
       size: 398
+    - path: reports/validation_resolved_config.yaml
+      hash: md5
+      md5: a19e409c7516181eb6971a6dbbf89a32
+      size: 1770
   prepare:
     cmd: python src/prepare.py
     deps:
@@ -185,12 +189,12 @@ stages:
       nfiles: 7
     - path: src/models/lstm_net.py
       hash: md5
-      md5: f10fae9c21a477eedc07904f6230220a
-      size: 3132
+      md5: 458cd4b4d17175db4c604d2f7295bee8
+      size: 3289
     - path: src/train.py
       hash: md5
-      md5: b9c00b8f400749472c421b5ca5173ee8
-      size: 17787
+      md5: a2f752422d9b0d3ff9df93b0e0be66b5
+      size: 17926
     - path: src/utils/config.py
       hash: md5
       md5: 181be3a5824935a11abe8f3f01a9792a
@@ -252,12 +256,12 @@ stages:
       nfiles: 7
     - path: src/models/lstm_net.py
       hash: md5
-      md5: f10fae9c21a477eedc07904f6230220a
-      size: 3132
+      md5: 458cd4b4d17175db4c604d2f7295bee8
+      size: 3289
     - path: src/train.py
       hash: md5
-      md5: b9c00b8f400749472c421b5ca5173ee8
-      size: 17787
+      md5: a2f752422d9b0d3ff9df93b0e0be66b5
+      size: 17926
     - path: src/utils/config.py
       hash: md5
       md5: 181be3a5824935a11abe8f3f01a9792a
@@ -317,12 +321,12 @@ stages:
       nfiles: 4
     - path: src/models/lstm_net.py
       hash: md5
-      md5: f10fae9c21a477eedc07904f6230220a
-      size: 3132
+      md5: 458cd4b4d17175db4c604d2f7295bee8
+      size: 3289
     - path: src/train.py
       hash: md5
-      md5: b9c00b8f400749472c421b5ca5173ee8
-      size: 17787
+      md5: a2f752422d9b0d3ff9df93b0e0be66b5
+      size: 17926
     - path: src/utils/config.py
       hash: md5
       md5: 181be3a5824935a11abe8f3f01a9792a
@@ -365,7 +369,10 @@ stages:
         fc_dim: 64
         grad_clip: 1.0
         hidden_dim: 160
+        inner_dropout_ratio: 0.5
         lr: 0.0015
+        lr_factor: 0.5
+        lr_patience: 2
         max_len: 400
         name: lstm
         num_layers: 1
@@ -377,8 +384,8 @@ stages:
     outs:
     - path: models/lstm
       hash: md5
-      md5: 43d494749f0b1cb813c5d8789a95a046.dir
-      size: 9755435
+      md5: 7a11cbcd2e297c322b4e2be4ce99de6d.dir
+      size: 9755499
       nfiles: 8
     - path: reports/metrics/lstm_metrics.json
       hash: md5
@@ -399,22 +406,42 @@ stages:
       nfiles: 5
     - path: models/lstm
       hash: md5
-      md5: 43d494749f0b1cb813c5d8789a95a046.dir
-      size: 9755435
+      md5: 7a11cbcd2e297c322b4e2be4ce99de6d.dir
+      size: 9755499
       nfiles: 8
     - path: models/naive_bayes
       hash: md5
       md5: 30b09042fe5466f01dc2a81b11e2b9e2.dir
       size: 4362400
       nfiles: 5
+    - path: reports/metrics/logreg_metrics.json
+      hash: md5
+      md5: 5c71e36267e1a863fc200709f1875fbe
+      size: 303
+    - path: reports/metrics/lstm_metrics.json
+      hash: md5
+      md5: 3796b697b66f1258077ca7d707476cd6
+      size: 321
+    - path: reports/metrics/naive_bayes_metrics.json
+      hash: md5
+      md5: 43bd0d087a4abea6fedb952e0d958232
+      size: 302
     - path: src/evaluate.py
       hash: md5
       md5: dd2006cef67dd6cb8ee27b7a83413c38
       size: 10657
     - path: src/train.py
       hash: md5
-      md5: b9c00b8f400749472c421b5ca5173ee8
-      size: 17787
+      md5: a2f752422d9b0d3ff9df93b0e0be66b5
+      size: 17926
+    - path: src/utils/config.py
+      hash: md5
+      md5: 181be3a5824935a11abe8f3f01a9792a
+      size: 1796
+    - path: src/utils/tracking.py
+      hash: md5
+      md5: e24d78d30b1a52fcbe45790b6378d6b8
+      size: 6134
     params:
       conf/config.yaml:
         data.categories:
@@ -447,6 +474,10 @@ stages:
       hash: md5
       md5: 5b42a2793e100899ad7dac09e9704df3
       size: 11356
+    - path: reports/evaluate_resolved_config.yaml
+      hash: md5
+      md5: a19e409c7516181eb6971a6dbbf89a32
+      size: 1770
     - path: reports/metrics/comparison.json
       hash: md5
       md5: aa81911aa3c22beaba42c543b5759ae5

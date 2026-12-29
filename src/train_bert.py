@@ -19,6 +19,7 @@ os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 
 import mlflow
 from hydra import compose, initialize_config_dir
+from omegaconf import OmegaConf
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
@@ -30,18 +31,19 @@ from src.utils.tracking import configure_mlflow, get_dvc_data_metadata, get_git_
 
 def main() -> None:
     """Log or run optional BERT fine-tuning benchmark outside DVC."""
+    bert_cfg = OmegaConf.load(CONFIG_DIR / "bert.yaml")
     parser = argparse.ArgumentParser(description="Optional BERT benchmark outside DVC pipeline.")
     parser.add_argument(
         "--log-reference",
         action="store_true",
-        help="Log reference ktrain BERT benchmark (0.9960) to MLflow with provenance tags.",
+        help="Log the reference BERT accuracy from conf/bert.yaml to MLflow with provenance tags.",
     )
     parser.add_argument(
         "--model-name",
-        default="distilbert-base-uncased",
+        default=str(bert_cfg.model_name),
         help="HuggingFace transformer checkpoint when running live fine-tuning.",
     )
-    parser.add_argument("--epochs", type=int, default=2)
+    parser.add_argument("--epochs", type=int, default=int(bert_cfg.epochs))
     args = parser.parse_args()
 
     with initialize_config_dir(version_base=None, config_dir=str(CONFIG_DIR)):
@@ -59,8 +61,8 @@ def main() -> None:
     if args.log_reference:
         with mlflow.start_run(run_name="bert-reference-benchmark"):
             mlflow.set_tags(tags)
-            mlflow.log_params({"backbone": "bert-base-uncased (ktrain reference)", "outside_dvc": True})
-            mlflow.log_metrics({"reference_test_accuracy": 0.9960})
+            mlflow.log_params({"backbone": str(bert_cfg.reference_backbone), "outside_dvc": True})
+            mlflow.log_metrics({"reference_test_accuracy": float(bert_cfg.reference_accuracy)})
         print(f"[BERT] Logged reference benchmark to MLflow ({active_uri}).")
         return
 
@@ -90,7 +92,7 @@ def main() -> None:
 
     class TextDataset(torch.utils.data.Dataset):
         def __init__(self, texts: list[str], labels: list[int]) -> None:
-            self.enc = tokenizer(texts, truncation=True, padding=True, max_length=256)
+            self.enc = tokenizer(texts, truncation=True, padding=True, max_length=int(bert_cfg.max_length))
             self.labels = labels
 
         def __len__(self) -> int:
@@ -108,10 +110,10 @@ def main() -> None:
         args.model_name, num_labels=len(cfg.data.categories)
     )
     train_args = TrainingArguments(
-        output_dir=str(resolve_path("models/bert_tmp")),
+        output_dir=str(resolve_path(str(bert_cfg.output_dir))),
         num_train_epochs=args.epochs,
-        per_device_train_batch_size=8,
-        per_device_eval_batch_size=16,
+        per_device_train_batch_size=int(bert_cfg.train_batch_size),
+        per_device_eval_batch_size=int(bert_cfg.eval_batch_size),
         eval_strategy="epoch",
         save_strategy="no",
         seed=int(cfg.seed),

@@ -1,0 +1,9 @@
+# Settings of the standalone BERT benchmark (src/train_bert.py), outside the DVC pipeline
+reference_backbone: bert-base-uncased (ktrain reference)
+reference_accuracy: 0.9960
+model_name: distilbert-base-uncased
+epochs: 2
+max_length: 256
+train_batch_size: 8
+eval_batch_size: 16
+output_dir: models/bert_tmp
