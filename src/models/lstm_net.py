@@ -52,10 +52,12 @@ class BiLSTMClassifier(nn.Module):
         bidirectional: bool = True,
         dropout: float = 0.5,
         fc_dim: int = 64,
+        inner_dropout_ratio: float = 0.5,
     ) -> None:
         super().__init__()
         self.embedding = nn.Embedding(vocab_size, emb_dim, padding_idx=0)
-        self.emb_dropout = nn.Dropout(dropout * 0.5)
+        # Embedding and pre-output dropout are a fraction of the main dropout rate
+        self.emb_dropout = nn.Dropout(dropout * inner_dropout_ratio)
         lstm_dropout = dropout if num_layers > 1 else 0.0
         self.lstm = nn.LSTM(
             input_size=emb_dim,
@@ -71,7 +73,7 @@ class BiLSTMClassifier(nn.Module):
             nn.Dropout(dropout),
             nn.Linear(out_dim * 2, fc_dim),
             nn.ReLU(),
-            nn.Dropout(dropout * 0.5),
+            nn.Dropout(dropout * inner_dropout_ratio),
             nn.Linear(fc_dim, num_classes),
         )
 

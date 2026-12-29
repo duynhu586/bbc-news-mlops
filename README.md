@@ -13,7 +13,8 @@ End-to-end, reproducible MLOps pipeline for multi-class BBC news topic classific
 │   ├── preprocessing/          # default.yaml, lemmatize.yaml, stem.yaml
 │   ├── features/tfidf.yaml     # CountVectorizer + TfidfTransformer hyperparameters
 │   ├── model/                  # logreg.yaml, naive_bayes.yaml, lstm.yaml
-│   └── evaluate/default.yaml   # Quality gate threshold and word cloud settings
+│   ├── evaluate/default.yaml   # Quality gate threshold and word cloud settings
+│   └── bert.yaml               # Settings of the standalone BERT benchmark
 ├── data/
 │   └── raw/bbc-text.csv.dvc    # DVC pointer for the raw dataset (CSV excluded from Git)
 ├── legacy/                     # Original unstructured scripts (Main_ML.py, Main_DL.py)
@@ -47,8 +48,8 @@ End-to-end, reproducible MLOps pipeline for multi-class BBC news topic classific
 ### 1. Clone the repository and install the environment
 
 ```bash
-git clone https://github.com/duynhu586/MlDlApp_project.git
-cd MlDlApp_project
+git clone https://github.com/duynhu586/bbc-news-mlops.git
+cd bbc-news-mlops
 python -m venv .venv
 # Windows PowerShell: .venv\Scripts\Activate.ps1
 # Linux/macOS:        source .venv/bin/activate
@@ -79,10 +80,10 @@ If no server is reachable at `http://127.0.0.1:5000`, `src/utils/tracking.py` au
 
 ### 3. Restore the data from the DVC remote
 
-The data and trained models are not stored in Git. They are attached to the [`final` GitHub Release](https://github.com/duynhu586/MlDlApp_project/releases/tag/final) as `MlDlApp_dvc_remote.zip` (about 82 MB). Run this from the repository root to download it and unzip it next to the repository (or do both by hand):
+The data and trained models are not stored in Git. They are attached to the [`final` GitHub Release](https://github.com/duynhu586/bbc-news-mlops/releases/tag/final) as `MlDlApp_dvc_remote.zip` (about 82 MB). Run this from the repository root to download it and unzip it next to the repository (or do both by hand):
 
 ```bash
-python -c "import urllib.request, zipfile; f = urllib.request.urlretrieve('https://github.com/duynhu586/MlDlApp_project/releases/download/final/MlDlApp_dvc_remote.zip', '../MlDlApp_dvc_remote.zip')[0]; zipfile.ZipFile(f).extractall('..')"
+python -c "import urllib.request, zipfile; f = urllib.request.urlretrieve('https://github.com/duynhu586/bbc-news-mlops/releases/download/final/MlDlApp_dvc_remote.zip', '../MlDlApp_dvc_remote.zip')[0]; zipfile.ZipFile(f).extractall('..')"
 ```
 
 Then point DVC to the unzipped `MlDlApp_dvc_remote` folder (saved in `.dvc/config.local`, ignored by Git) and pull:
@@ -156,7 +157,7 @@ git checkout HEAD -- data/raw/bbc-text.csv.dvc
 python -m dvc checkout data/raw/bbc-text.csv.dvc
 ```
 
-> **Rerunning an older commit:** the tags `baseline` and `data-v2` were made before `src/models/` was tracked in Git. After checking one of them out, run `git checkout 7042f51 -- src/models` before `dvc repro`.
+> **Rerunning an older commit:** the tags `baseline` and `data-v2` were made before `src/models/` was tracked in Git. After checking one of them out, run `git checkout cc332d7 -- src/models` before `dvc repro`.
 
 ## Tests
 

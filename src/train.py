@@ -274,6 +274,7 @@ def train_lstm_model(
         bidirectional=bool(cfg.model.bidirectional),
         dropout=float(cfg.model.dropout),
         fc_dim=int(cfg.model.fc_dim),
+        inner_dropout_ratio=float(cfg.model.inner_dropout_ratio),
     ).to(device)
 
     criterion = nn.CrossEntropyLoss()
@@ -283,7 +284,10 @@ def train_lstm_model(
         weight_decay=float(cfg.model.weight_decay),
     )
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
-        optimizer, mode="max", factor=0.5, patience=2
+        optimizer,
+        mode="max",
+        factor=float(cfg.model.lr_factor),
+        patience=int(cfg.model.lr_patience),
     )
 
     history: dict[str, list[float]] = {
